@@ -18,7 +18,7 @@ st.markdown(
         .block-container {
             padding-top: 4rem;
             padding-bottom: 1rem;
-            max-width: 1120px;
+            max-width: 1200px;
         }
         .app-header {
             display: flex;
@@ -38,7 +38,7 @@ st.markdown(
             flex-shrink: 0;
         }
         .app-title {
-            font-size: 2rem;
+            font-size: clamp(1.45rem, 3vw, 2.1rem);
             font-weight: 700;
             margin: 0;
             line-height: 1.2;
@@ -100,6 +100,45 @@ st.markdown(
             font-size: 0.86rem;
             opacity: 0.82;
             line-height: 1.4;
+        }
+        .step-card {
+            min-height: 170px;
+        }
+        [data-testid="stMetricValue"] {
+            font-size: clamp(1.2rem, 2vw, 1.75rem);
+            color: #69DB98;
+        }
+        [data-testid="stMetricLabel"] {
+            opacity: 0.88;
+        }
+        [data-testid="stFileUploaderDropzone"] {
+            border: 1px dashed rgba(46, 204, 113, 0.4);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+        @media (max-width: 640px) {
+            .block-container {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            .app-header {
+                align-items: flex-start;
+            }
+            .app-title {
+                overflow-wrap: anywhere;
+            }
+            .step-card {
+                min-height: 0;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .step-card, [data-testid="stVerticalBlockBorderWrapper"] {
+                animation: none !important;
+                transition: none !important;
+            }
+            .step-card:hover {
+                transform: none;
+            }
         }
     </style>
     """,
@@ -237,7 +276,7 @@ with header_left:
         unsafe_allow_html=True,
     )
     st.caption(
-        "Upload or capture a Pepper, Potato, or Tomato leaf photo for instant AI disease detection."
+        "AI-powered plant health analysis for bell pepper, potato and tomato leaves."
     )
 
 with header_right:
@@ -248,25 +287,53 @@ with header_right:
         )
         st.markdown("**Supported Crops (3)**")
         st.write("Bell Pepper, Potato, and Tomato (15 total classes).")
+        st.markdown("**Recorded notebook evaluation**")
+        st.write("92.06% accuracy in the original notebook. This is not an independent field-test result; the original split has limitations.")
         st.markdown("**Detectable Conditions**")
         for cname in CLASS_NAMES:
             st.markdown(f"- {format_label(cname)}")
 
-# 7. Full-width image upload and camera input
-tab_upload, tab_camera = st.tabs(
-    [":material/upload_file: Upload Image", ":material/photo_camera: Use Camera"]
-)
-with tab_upload:
-    uploaded_file = st.file_uploader(
-        "Upload a leaf image",
-        type=["jpg", "jpeg", "png"],
-        label_visibility="collapsed",
+# 7. Model overview and full-width image input
+metric_cols = st.columns(4, gap="small")
+for metric_col, (metric_label, metric_value) in zip(
+    metric_cols,
+    [
+        ("Supported crops", "3"),
+        ("Health categories", "15"),
+        ("Input resolution", "128 × 128"),
+        ("AI architecture", "MobileNetV2"),
+    ],
+):
+    with metric_col:
+        with st.container(border=True):
+            st.metric(metric_label, metric_value)
+
+# Use a fresh widget key when starting a new analysis.
+if "leaf_input_version" not in st.session_state:
+    st.session_state.leaf_input_version = 0
+
+def reset_leaf_input():
+    st.session_state.leaf_input_version += 1
+
+with st.container(border=True):
+    st.markdown("### Analyze a plant leaf")
+    st.caption("For best results, use a clear close-up of a supported crop with good lighting.")
+    tab_upload, tab_camera = st.tabs(
+        [":material/upload_file: Upload Image", ":material/photo_camera: Use Camera"]
     )
-with tab_camera:
-    camera_file = st.camera_input(
-        "Take a photo of a leaf",
-        label_visibility="collapsed",
-    )
+    with tab_upload:
+        uploaded_file = st.file_uploader(
+            "Upload a leaf image",
+            type=["jpg", "jpeg", "png"],
+            label_visibility="collapsed",
+            key=f"leaf_upload_{st.session_state.leaf_input_version}",
+        )
+    with tab_camera:
+        camera_file = st.camera_input(
+            "Take a photo of a leaf",
+            label_visibility="collapsed",
+            key=f"leaf_camera_{st.session_state.leaf_input_version}",
+        )
 
 # 9. Decide which image to analyze (Upload > Camera)
 image = None
@@ -281,14 +348,22 @@ elif camera_file is not None:
 
 # 10. Main Side-by-Side Result Area OR Empty-State 3-Step Guide
 if image is not None:
+    st.markdown("### Plant health analysis")
     left_col, right_col = st.columns([1, 1.3], gap="large")
 
     # Left Card: Clean, reasonably sized image preview
     with left_col:
         with st.container(border=True):
+            st.markdown("#### Leaf image")
             preview = image.copy()
             preview.thumbnail((340, 300))
             st.image(preview, caption=image_caption)
+            st.caption("Input preview · RGB image")
+            st.button(
+                ":material/refresh: Analyze another leaf",
+                on_click=reset_leaf_input,
+                use_container_width=True,
+            )
 
     # Right Card: Validate leaf image BEFORE running the disease model
     with right_col:
@@ -325,15 +400,16 @@ if image is not None:
                 )
 
                 st.markdown("#### Diagnosis Result")
+                st.metric("Model confidence", f"{best_conf:.2f}%")
 
                 if is_healthy:
                     st.success(
-                        f"**Healthy:** {best_name} ({best_conf:.2f}% confidence)",
+                        f"**Predicted healthy:** {best_name}",
                         icon=":material/check_circle:",
                     )
                 else:
                     st.error(
-                        f"**Disease Detected:** {best_name} ({best_conf:.2f}% confidence)",
+                        f"**Predicted condition:** {best_name}",
                         icon=":material/warning:",
                     )
 
@@ -343,6 +419,7 @@ if image is not None:
                         icon=":material/info:",
                     )
 
+                st.caption("Confidence is the model score, not a guarantee of a correct diagnosis.")
                 st.markdown("##### Top 3 Probabilities")
                 top_3_lines = []
                 for idx in top_3_indices:
@@ -375,13 +452,14 @@ if image is not None:
 
                 st.download_button(
                     label=":material/download: Download Diagnosis Report (.txt)",
+                    type="primary",
                     data=report_text,
                     file_name=f"leaf_diagnosis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
                     mime="text/plain",
                     use_container_width=True,
                 )
 else:
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+    st.markdown("### How it works")
     g1, g2, g3 = st.columns(3, gap="medium")
     with g1:
         st.markdown(
@@ -415,7 +493,7 @@ else:
                     </svg>
                 </div>
                 <h4>2. AI Analysis</h4>
-                <p>MobileNetV2 scans leaf texture and spots across 15 plant disease classes.</p>
+                <p>MobileNetV2 analyzes leaf images across 15 healthy and disease categories.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -436,3 +514,17 @@ else:
             """,
             unsafe_allow_html=True,
         )
+
+# 11. Educational context and limitations
+st.divider()
+st.caption(
+    "Educational AI prototype · CIS313L Artificial Intelligence Lab · "
+    "Daffodil International University"
+)
+st.caption(
+    "Supports bell pepper, potato and tomato only. Image validation is color-based. "
+    "Confirm uncertain predictions and treatment decisions with an agricultural specialist."
+)
+st.markdown(
+    "[Source code on GitHub](https://github.com/gmNaeem23XD/plant-leaf-disease-detector)"
+)
