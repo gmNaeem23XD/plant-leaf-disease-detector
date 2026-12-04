@@ -278,7 +278,7 @@ header_left, header_right = st.columns(
 
 with header_left:
 
-    st.markdown(
+    st.html(
         """
         <div class="app-header">
             <div class="app-logo">
@@ -302,7 +302,6 @@ with header_left:
             </h1>
         </div>
         """,
-        unsafe_allow_html=True,
     )
 
     st.caption(
@@ -592,7 +591,7 @@ else:
     # Card 1: Upload or Capture
     with g1:
 
-        st.markdown(
+        st.html(
             """
             <div class="step-card">
 
@@ -625,14 +624,13 @@ else:
 
             </div>
             """,
-            unsafe_allow_html=True,
         )
 
 
     # Card 2: AI Analysis
     with g2:
 
-        st.markdown(
+        st.html(
             """
             <div class="step-card">
 
@@ -679,14 +677,13 @@ else:
 
             </div>
             """,
-            unsafe_allow_html=True,
         )
 
 
     # Card 3: Diagnosis and Care
     with g3:
 
-        st.markdown(
+        st.html(
             """
             <div class="step-card">
 
@@ -717,5 +714,4 @@ else:
 
             </div>
             """,
-            unsafe_allow_html=True,
         )
